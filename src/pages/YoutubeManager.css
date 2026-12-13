@@ -173,3 +173,74 @@
 .video-info a:hover {
   text-decoration: underline;
 }
+
+
+/* Edit form actions and accessible feedback */
+.youtube-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.youtube-form-actions button {
+  margin-top: 20px;
+}
+
+.add-video-box .youtube-cancel-btn {
+  background: #302641;
+  border: 1px solid #59477e;
+  color: #e5dcff;
+}
+
+.youtube-edit-btn {
+  padding: 9px 12px;
+  border: 1px solid rgba(183, 170, 255, 0.45);
+  border-radius: 8px;
+  background: transparent;
+  color: #cfc3ff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.youtube-edit-btn:hover {
+  background: rgba(124, 77, 255, 0.15);
+}
+
+.youtube-notice {
+  min-height: 20px;
+  margin: -24px 0 24px;
+  color: #7ee2b8;
+  font-size: 14px;
+}
+
+@media (max-width: 700px) {
+  .youtube-page {
+    padding: 22px 16px;
+  }
+
+  .youtube-header h1 {
+    font-size: 28px;
+  }
+
+  .add-video-box,
+  .video-card {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .video-card {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .video-info {
+    min-width: calc(100% - 75px);
+  }
+
+  .video-status,
+  .youtube-edit-btn,
+  .youtube-delete-btn {
+    margin-top: 4px;
+  }
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Info,
   Check,
@@ -17,13 +18,15 @@ import {
   Zap,
   Mail,
   Send,
+  Layers,
+  Rocket,
 } from "lucide-react";
 
+import Doodle from "../Components/Doodle.jsx";
+import { CONTACT_EMAIL, CONTACT_ENDPOINT } from "../utils/config.js";
 import "./About.css";
 
 
-const CONTACT_EMAIL = "studysphere.studybuddy@gmail.com";
-const CONTACT_ENDPOINT = import.meta.env.VITE_CONTACT_FORM_ENDPOINT || `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
 const EMPTY_CONTACT = { name: "", email: "", subject: "", message: "" };
 function ContactForm() {
   const [values, setValues] = useState(EMPTY_CONTACT);
@@ -56,10 +59,10 @@ function ContactForm() {
     const timer = setTimeout(() => controller.abort("timeout"), 15000);
     try {
       const response = await fetch(CONTACT_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ ...payload, _replyto: payload.email, _subject: `[StudySphere] ${payload.subject}` }), signal: controller.signal });
-      let data = null; try { data = await response.json(); } catch {}
+      let data = null; try { data = await response.json(); } catch { /* the reply was not JSON, that is fine */ }
       if (!response.ok || data?.ok === false || data?.error || data?.success === "false") throw new Error(data?.message || "The email service rejected the message.");
       setStatus({ type: "success", message: "Message sent! We'll get back to you soon." }); setValues(EMPTY_CONTACT); setTouched({}); setErrors({});
-    } catch (error) {
+    } catch {
       if (controller.signal.aborted && controller.signal.reason !== "timeout") return;
       setFailureHref(href); setStatus({ type: "error", message: controller.signal.reason === "timeout" ? "Message not sent: request timed out. Please try again." : "Message not sent. Check your connection or email us directly." });
     } finally { clearTimeout(timer); setSubmitting(false); }
@@ -72,106 +75,6 @@ function ContactForm() {
     <button className="contact-submit" type="submit" disabled={submitting} aria-busy={submitting}>{submitting ? "Sending…" : "Send Message"}{!submitting && <Send size={16} />}</button>
   </form>;
 }
-
-/**
- * Purely decorative thin line-art doodle. Renders behind content, never
- * interactive, never carries information — visual texture only.
- */
-function Doodle({ type, className = "", style, size = 64 }) {
-  const props = {
-    viewBox: "0 0 64 64",
-    width: size,
-    height: size,
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.4,
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-  };
-
-  return (
-    <div className={`doodle ${className}`} style={style} aria-hidden="true">
-      <svg {...props}>{DOODLE_PATHS[type]}</svg>
-    </div>
-  );
-}
-
-const DOODLE_PATHS = {
-  books: (
-    <>
-      <rect x="8" y="38" width="40" height="8" rx="1.5" />
-      <rect x="12" y="30" width="34" height="8" rx="1.5" />
-      <rect x="10" y="22" width="30" height="8" rx="1.5" />
-    </>
-  ),
-  openBook: (
-    <>
-      <path d="M32 16c-5-4-14-5-22-3v34c8-2 17-1 22 3" />
-      <path d="M32 16c5-4 14-5 22-3v34c-8-2-17-1-22 3" />
-      <path d="M32 16v37" />
-      <path d="M14 22c5-1.5 10-1.5 14 0" opacity="0.6" />
-      <path d="M14 30c5-1.5 10-1.5 14 0" opacity="0.6" />
-      <path d="M36 22c4-1.5 9-1.5 14 0" opacity="0.6" />
-      <path d="M36 30c4-1.5 9-1.5 14 0" opacity="0.6" />
-    </>
-  ),
-  plant: (
-    <>
-      <path d="M18 40h28l-3 16H21z" />
-      <path d="M32 40V22" />
-      <path d="M32 30c0-8-8-12-14-11 0 8 6 13 14 11z" />
-      <path d="M32 26c1-7 8-10 13-9 0 7-5 11-13 9z" />
-    </>
-  ),
-  notebook: (
-    <>
-      <rect x="14" y="10" width="34" height="44" rx="3" />
-      <path d="M14 18h34M14 46h34" opacity="0.5" />
-      <circle cx="10" cy="16" r="2" />
-      <circle cx="10" cy="26" r="2" />
-      <circle cx="10" cy="36" r="2" />
-      <circle cx="10" cy="46" r="2" />
-      <path d="M22 28h18M22 34h14" opacity="0.6" />
-    </>
-  ),
-  lightbulb: (
-    <>
-      <path d="M32 8a16 16 0 0 0-9 29c2 1.5 3 3 3 5h12c0-2 1-3.5 3-5a16 16 0 0 0-9-29z" />
-      <path d="M26 48h12M28 53h8" />
-      <path d="M32 16v14M27 25l10 6M37 25l-10 6" opacity="0.6" />
-    </>
-  ),
-  rocket: (
-    <>
-      <path d="M32 6c8 6 10 18 8 28l-8 6-8-6c-2-10 0-22 8-28z" />
-      <circle cx="32" cy="20" r="4" opacity="0.7" />
-      <path d="M24 30l-8 4 4 10" />
-      <path d="M40 30l8 4-4 10" />
-      <path d="M28 40l-2 12 6-4 6 4-2-12" />
-    </>
-  ),
-  stars: (
-    <>
-      <path d="M20 8l2.4 6.6L28 17l-5.6 2.4L20 26l-2.4-6.6L12 17l5.6-2.4z" />
-      <path d="M46 24l1.6 4.4L52 30l-4.4 1.6L46 36l-1.6-4.4L40 30l4.4-1.6z" opacity="0.75" />
-      <path d="M40 46l1.2 3.3 3.3 1.2-3.3 1.2-1.2 3.3-1.2-3.3-3.3-1.2 3.3-1.2z" opacity="0.6" />
-    </>
-  ),
-  planet: (
-    <>
-      <circle cx="30" cy="32" r="12" />
-      <ellipse cx="30" cy="32" rx="22" ry="6.5" transform="rotate(-18 30 32)" />
-      <circle cx="24" cy="27" r="1.6" opacity="0.7" />
-    </>
-  ),
-  target: (
-    <>
-      <circle cx="32" cy="32" r="18" />
-      <circle cx="32" cy="32" r="11" opacity="0.7" />
-      <circle cx="32" cy="32" r="4" opacity="0.7" />
-    </>
-  ),
-};
 
 /**
  * Small icon + title + description card used to showcase a feature.
@@ -253,6 +156,22 @@ const TEAM = [
   },
 ];
 
+const OBJECTIVES = [
+  "Bring planning, studying, practice and progress tracking into one simple web app.",
+  "Help students build a steady study habit with a Pomodoro timer, tasks and notes.",
+  "Turn pasted notes into practice quizzes so students can test themselves.",
+  "Show real progress using the student's own saved activity.",
+];
+
+const FEATURES = [
+  { icon: ListChecks, color: "#34d399", title: "Todo List", description: "Add, edit, search, filter and sort your study tasks." },
+  { icon: Focus, color: "#a78bfa", title: "Pomodoro Timer", description: "Focus and break timer with sound and notifications." },
+  { icon: Sparkles, color: "#60a5fa", title: "Notes", description: "Create, edit, search and favorite your study notes." },
+  { icon: BrainCircuit, color: "#f472b6", title: "Quiz Generator", description: "Make quizzes from your notes and see your score." },
+  { icon: Compass, color: "#fbbf24", title: "YouTube Manager", description: "Save study videos and track which ones you finished." },
+  { icon: Target, color: "#34d399", title: "Performance", description: "Charts built from your real quizzes and focus time." },
+];
+
 const BELIEVE = [
   {
     icon: Sparkles,
@@ -282,7 +201,7 @@ const BELIEVE = [
 
 function About() {
   return (
-    <div className="page-content about-page">
+    <section className="page-content about-page">
       <Doodle
         type="notebook"
         size={54}
@@ -581,6 +500,50 @@ function About() {
 
         </section>
 
+        {/* ================= OBJECTIVES & FEATURES ================= */}
+
+        <section className="about-row" aria-labelledby="objectives-title">
+          <div className="glass-card">
+            <span className="eyebrow">
+              <Rocket size={13} /> Project Objectives
+            </span>
+            <h2 id="objectives-title" className="about-section-title">
+              What this project aims to do
+            </h2>
+            <ul className="about-list">
+              {OBJECTIVES.map((objective) => (
+                <li key={objective}>
+                  <Check size={14} aria-hidden="true" /> {objective}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="about-row" aria-labelledby="features-title">
+          <div className="glass-card">
+            <span className="eyebrow">
+              <Layers size={13} /> Key Features
+            </span>
+            <h2 id="features-title" className="about-section-title">
+              Everything you need in one place
+            </h2>
+            <div className="feature-grid">
+              {FEATURES.map((feature) => (
+                <FeatureCard
+                  key={feature.title}
+                  icon={feature.icon}
+                  iconColor={feature.color}
+                  title={feature.title}
+                  description={feature.description}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+
+
+
         {/* ================= WHAT WE BELIEVE + CTA ================= */}
 
         <section className="about-row about-row-believe">
@@ -642,13 +605,10 @@ function About() {
               Plan. Learn. Practice. Progress.
             </p>
 
-            <button
-              type="button"
-              className="cta-btn"
-            >
+            <Link to="/" className="cta-btn">
               Explore StudySphere
-              <ArrowRight size={16} />
-            </button>
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
 
             <div className="cta-avatar">
               <GraduationCap size={22} />
@@ -712,7 +672,7 @@ function About() {
         </section>
 
       </div>
-    </div>
+    </section>
   );
 }
 

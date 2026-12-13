@@ -1,99 +1,35 @@
 
-import { useStudy } from "../context/StudyContext";
+import { useTimer } from "../hooks/useTimer.js";
+import { useStudy } from "../hooks/useStudy.js";
+import { formatClock, toDateKey } from "../utils/dateHelpers.js";
+import { focusMinutesOnDay, totalFocusMinutes } from "../utils/stats.js";
+import { FOCUS_OPTIONS } from "../utils/config.js";
 import "./Pomodoro.css";
 
 function Pomodoro() {
+  // The timer itself lives in TimerProvider so it keeps running on other pages
   const {
-    completedSessions = 0,
-    focusMinutes = 0,
-
     mode,
-    setMode,
-    selectedMinutes,
-    setSelectedMinutes,
+    focusMinutes,
+    totalMinutes,
     timeLeft,
-    setTimeLeft,
     isRunning,
-    setIsRunning,
     message,
-    setMessage,
-    setCompletionHandled,
-  } = useStudy();
+    startPause,
+    resetTimer,
+    changeMode,
+    changeDuration,
+  } = useTimer();
 
-  let totalMinutes = selectedMinutes;
+  // Real study numbers saved from finished focus sessions
+  const { focusSessions } = useStudy();
+  const todayMinutes = focusMinutesOnDay(focusSessions, toDateKey(new Date()));
 
-  if (mode === "Short Break") {
-    totalMinutes = 5;
-  } else if (mode === "Long Break") {
-    totalMinutes = 15;
-  }
-
-  // Change timer mode
-  function changeMode(newMode) {
-    setMode(newMode);
-    setIsRunning(false);
-    setMessage("");
-    setCompletionHandled(false);
-
-    if (newMode === "Focus") {
-      setTimeLeft(selectedMinutes * 60);
-    } else if (newMode === "Short Break") {
-      setTimeLeft(5 * 60);
-    } else {
-      setTimeLeft(15 * 60);
-    }
-  }
-
-  // Change focus duration
-  function changeDuration(minutes) {
-    setSelectedMinutes(minutes);
-    setMode("Focus");
-    setIsRunning(false);
-    setTimeLeft(minutes * 60);
-    setMessage("");
-    setCompletionHandled(false);
-  }
-
-  // Start or pause timer
-  function startPauseTimer() {
-    if (timeLeft === 0) {
-      setTimeLeft(totalMinutes * 60);
-      setMessage("");
-      setCompletionHandled(false);
-      setIsRunning(true);
-    } else {
-      setIsRunning((previous) => !previous);
-    }
-  }
-
-  // Reset timer
-  function resetTimer() {
-    setIsRunning(false);
-    setTimeLeft(totalMinutes * 60);
-    setMessage("");
-    setCompletionHandled(false);
-  }
-
-  // Convert seconds into MM:SS
-  function formatTime(seconds) {
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-
-    return (
-      String(minutes).padStart(2, "0") +
-      ":" +
-      String(remainingSeconds).padStart(2, "0")
-    );
-  }
-
-  // Calculate progress percentage
-  const progress = Math.max(
-    0,
-    Math.min(100, (timeLeft / (totalMinutes * 60)) * 100)
-  );
+  // Percentage of time still left (used to draw the circle)
+  const progress = Math.max(0, Math.min(100, (timeLeft / (totalMinutes * 60)) * 100));
 
   return (
-    <main className="pomodoro-page">
+    <section className="pomodoro-page">
       {/* Decorative doodles */}
       <div className="extra-doodles" aria-hidden="true">
         {[
@@ -170,7 +106,7 @@ function Pomodoro() {
         >
           <div className="timer-content">
             <span className="timer-mode">{mode.toUpperCase()}</span>
-            <div className="timer-number">{formatTime(timeLeft)}</div>
+            <div className="timer-number">{formatClock(timeLeft)}</div>
             <span className="timer-session">
               {mode === "Focus" ? "STUDY SESSION" : "TIME FOR YOURSELF"}
             </span>
@@ -195,12 +131,12 @@ function Pomodoro() {
       {/* Focus durations */}
       {mode === "Focus" && (
         <div className="timer-controls duration-controls">
-          {[25, 30, 45].map((minutes) => (
+          {FOCUS_OPTIONS.map((minutes) => (
             <button
               type="button"
               key={minutes}
               className={`timer-start duration-button ${
-                selectedMinutes === minutes ? "active-mode" : ""
+                focusMinutes === minutes ? "active-mode" : ""
               }`}
               onClick={() => changeDuration(minutes)}
             >
@@ -215,9 +151,15 @@ function Pomodoro() {
         <button
           type="button"
           className="timer-start main-action"
-          onClick={startPauseTimer}
+          onClick={startPause}
         >
-          {isRunning ? "PAUSE" : timeLeft === 0 ? "START AGAIN" : "START"}
+          {isRunning
+            ? "PAUSE"
+            : timeLeft === 0
+            ? "START AGAIN"
+            : timeLeft < totalMinutes * 60
+            ? "RESUME"
+            : "START"}
         </button>
 
         <button
@@ -232,7 +174,7 @@ function Pomodoro() {
       </div>
 
       {message && (
-        <p className="timer-status" role="status">
+        <p className="timer-status" role="status" aria-live="polite">
           {message}
         </p>
       )}
@@ -241,24 +183,24 @@ function Pomodoro() {
       <section className="session-info">
         <div>
           <span>COMPLETED SESSIONS</span>
-          <strong>{completedSessions}</strong>
+          <strong>{focusSessions.length}</strong>
         </div>
 
         <div className="info-divider" />
 
         <div>
           <span>FOCUS MINUTES</span>
-          <strong>{focusMinutes}</strong>
+          <strong>{totalFocusMinutes(focusSessions)}</strong>
         </div>
 
         <div className="info-divider" />
 
         <div>
-          <span>YOUR DAILY REMINDER</span>
-          <strong>KEEP GOING ✦</strong>
+          <span>FOCUS TODAY</span>
+          <strong>{todayMinutes} MIN</strong>
         </div>
       </section>
-    </main>
+    </section>
   );
 }
 

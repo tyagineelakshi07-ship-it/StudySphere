@@ -1,20 +1,58 @@
+import { Link } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { Timer, ListTodo, NotebookPen, PlaySquare, Brain, Plus } from "lucide-react";
 
+import { useStudy } from "../hooks/useStudy.js";
+import { getGreeting, toDateKey, formatMinutes } from "../utils/dateHelpers.js";
+import { focusMinutesOnDay, averageQuizScore } from "../utils/stats.js";
 import "./Home.css";
 
-function Home() {
+// One small card showing a number. Props: icon, label, value, caption, link target.
+function StatCard({ icon: Icon, label, value, caption, to }) {
   return (
-    <main className="home-page">
+    <Link to={to} className="stat-card">
+      <span className="stat-icon" aria-hidden="true">
+        <Icon size={18} />
+      </span>
+      <span className="stat-label">{label}</span>
+      <strong className="stat-value">{value}</strong>
+      <span className="stat-caption">{caption}</span>
+    </Link>
+  );
+}
 
-      {/* Welcome Text */}
-      <div className="welcome-section">
-        <p className="small-text">Welcome,</p>
+function Home() {
+  // Data from Context (tasks, notes, ...) and from Redux (videos)
+  const { user, settings, tasks, notes, quizAttempts, focusSessions } = useStudy();
+  const videos = useSelector((state) => state.videos.videos);
 
-        <h1>
-          Neelakshi<span></span>
-        </h1>
+  // First name only: "Neelakshi Tyagi" -> "Neelakshi"
+  const firstName = user ? user.name.split(" ")[0] : "Student";
 
-        <div className="name-underline"></div>
-      </div>
+  // ----- Numbers shown on the dashboard (all come from real saved data) -----
+  const todayMinutes = focusMinutesOnDay(focusSessions, toDateKey(new Date()));
+  const goalMinutes = settings.dailyGoalMinutes;
+  const goalPercent = Math.min(100, Math.round((todayMinutes / goalMinutes) * 100));
+
+  const completedTasks = tasks.filter((task) => task.completed).length;
+  const pendingTasks = tasks.filter((task) => !task.completed);
+  const watchedVideos = videos.filter((video) => video.completed).length;
+  const quizAverage = averageQuizScore(quizAttempts);
+
+  return (
+    <div className="home-wrapper">
+      {/* ================= HERO (welcome + doodles) ================= */}
+      <section className="home-page" aria-labelledby="home-title">
+        <div className="welcome-section">
+          <p className="small-text">{getGreeting()},</p>
+
+          <h1 id="home-title">
+            {firstName}
+            <span></span>
+          </h1>
+
+          <div className="name-underline"></div>
+        </div>
 
       {/* Open Book */}
       <svg className="doodle-svg book-doodle" viewBox="0 0 180 140">
@@ -86,9 +124,113 @@ function Home() {
       <span className="tiny-star tiny-four">•</span>
       <span className="tiny-star tiny-five">•</span>
 
-    </main>
+      </section>
+
+      {/* ================= DASHBOARD (real progress) ================= */}
+      <section className="dashboard" aria-labelledby="dashboard-title">
+        <h2 id="dashboard-title">Your study progress</h2>
+
+        {/* Daily goal */}
+        <div className="goal-card">
+          <div className="goal-top">
+            <span>Today&apos;s focus goal</span>
+            <strong>
+              {formatMinutes(todayMinutes)} / {formatMinutes(goalMinutes)}
+            </strong>
+          </div>
+          <div
+            className="goal-track"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={goalPercent}
+            aria-label="Daily focus goal progress"
+          >
+            <div className="goal-fill" style={{ width: `${goalPercent}%` }} />
+          </div>
+          <p className="goal-text">
+            {todayMinutes === 0
+              ? "No focus time yet today. Start a Pomodoro session!"
+              : goalPercent >= 100
+              ? "Goal reached. Great job today!"
+              : `${goalPercent}% of your daily goal is done.`}
+          </p>
+        </div>
+
+        {/* Stat cards */}
+        <div className="stat-grid">
+          <StatCard
+            icon={Timer}
+            label="Focus sessions"
+            value={focusSessions.length}
+            caption="Completed Pomodoros"
+            to="/pomodoro"
+          />
+          <StatCard
+            icon={ListTodo}
+            label="Tasks done"
+            value={`${completedTasks}/${tasks.length}`}
+            caption={tasks.length === 0 ? "No tasks yet" : `${pendingTasks.length} still pending`}
+            to="/todo"
+          />
+          <StatCard
+            icon={NotebookPen}
+            label="Notes"
+            value={notes.length}
+            caption="Saved in this browser"
+            to="/notes"
+          />
+          <StatCard
+            icon={PlaySquare}
+            label="Videos watched"
+            value={`${watchedVideos}/${videos.length}`}
+            caption={videos.length === 0 ? "No videos saved" : "From your list"}
+            to="/youtube"
+          />
+          <StatCard
+            icon={Brain}
+            label="Quiz average"
+            value={quizAverage === null ? "—" : `${quizAverage}%`}
+            caption={quizAverage === null ? "No quizzes taken" : `${quizAttempts.length} ${quizAttempts.length === 1 ? "quiz" : "quizzes"} taken`}
+            to="/performance"
+          />
+        </div>
+
+        {/* Up next + quick actions */}
+        <div className="dashboard-row">
+          <div className="dashboard-card">
+            <h3>Up next</h3>
+            {pendingTasks.length === 0 ? (
+              <p className="dashboard-empty">
+                No pending tasks. <Link to="/todo">Add a task</Link> to plan your study.
+              </p>
+            ) : (
+              <ul className="next-list">
+                {pendingTasks.slice(0, 3).map((task) => (
+                  <li key={task.id}>{task.text}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="dashboard-card">
+            <h3>Quick actions</h3>
+            <div className="quick-actions">
+              <Link to="/pomodoro" className="quick-link">
+                <Timer size={16} aria-hidden="true" /> Start focus session
+              </Link>
+              <Link to="/notes" className="quick-link">
+                <Plus size={16} aria-hidden="true" /> Write a note
+              </Link>
+              <Link to="/quiz-generator" className="quick-link">
+                <Brain size={16} aria-hidden="true" /> Make a quiz
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }
 
 export default Home;
-

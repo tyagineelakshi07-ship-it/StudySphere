@@ -1,70 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import FormField from "../Components/FormField.jsx";
+import { useStudy } from "../hooks/useStudy.js";
+import { validateNote } from "../utils/validators.js";
+import { formatDate } from "../utils/dateHelpers.js";
 import "./Notes.css";
-
-const initialNotes = [
-  {
-    id: 1,
-    title: "DBMS Notes",
-    subject: "DBMS",
-    content:
-      "Database Management System concepts, SQL queries, normalization and database basics.",
-    date: "2026-10-15",
-    updatedAt: "2026-10-15T10:00:00.000Z",
-    favorite: true,
-  },
-  {
-    id: 2,
-    title: "Java Programming",
-    subject: "Java",
-    content:
-      "Java OOP concepts, classes, objects, inheritance, polymorphism and exception handling.",
-    date: "2026-10-14",
-    updatedAt: "2026-10-14T10:00:00.000Z",
-    favorite: true,
-  },
-  {
-    id: 3,
-    title: "React Essentials",
-    subject: "React",
-    content:
-      "React components, JSX, props, map function and basic React concepts.",
-    date: "2026-10-13",
-    updatedAt: "2026-10-13T10:00:00.000Z",
-    favorite: false,
-  },
-  {
-    id: 4,
-    title: "Operating Systems",
-    subject: "Operating Systems",
-    content:
-      "Processes, threads, memory management, scheduling and operating system concepts.",
-    date: "2026-10-12",
-    updatedAt: "2026-10-12T10:00:00.000Z",
-    favorite: false,
-  },
-  {
-    id: 5,
-    title: "Mathematics",
-    subject: "Mathematics",
-    content:
-      "Calculus, linear algebra, probability, statistics and important formulas.",
-    date: "2026-10-10",
-    updatedAt: "2026-10-10T10:00:00.000Z",
-    favorite: false,
-  },
-  {
-    id: 6,
-    title: "SQL Queries",
-    subject: "SQL",
-    content:
-      "SQL commands, SELECT, INSERT, UPDATE, DELETE and database manipulation.",
-    date: "2026-10-09",
-    updatedAt: "2026-10-09T10:00:00.000Z",
-    favorite: false,
-  },
-];
-
-const STORAGE_KEY = "studysphere_notes";
 
 const subjectIcons = {
   dbms: "▤",
@@ -77,183 +16,116 @@ const subjectIcons = {
 };
 
 function Notes() {
-  const [notes, setNotes] = useState(() => {
-    try {
-      const savedNotes = localStorage.getItem(STORAGE_KEY);
-      return savedNotes ? JSON.parse(savedNotes) : initialNotes;
-    } catch {
-      return initialNotes;
-    }
-  });
+  // Notes are stored in the shared Context (so Home and Performance can use them)
+  const { notes, addNote, updateNote, toggleFavoriteNote, deleteNote } = useStudy();
 
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("All");
   const [sortOrder, setSortOrder] = useState("newest");
   const [showForm, setShowForm] = useState(false);
-  const [selectedNote, setSelectedNote] = useState(null);
+  const [selectedNoteId, setSelectedNoteId] = useState(null);
   const [editingNoteId, setEditingNoteId] = useState(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
+  // Controlled form fields
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
   const [content, setContent] = useState("");
-  const [formError, setFormError] = useState("");
+  const [errors, setErrors] = useState({});
 
+  const titleInputRef = useRef(null);
+
+  // We only store the id of the open note. The note itself is looked up from
+  // "notes", so it is always up to date (no duplicate state).
+  const selectedNote = notes.find((note) => note.id === selectedNoteId) || null;
+
+  // When the form opens, put the cursor in the title box
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-    } catch (error) {
-      console.error("Unable to save notes:", error);
-    }
-  }, [notes]);
+    if (showForm) titleInputRef.current.focus();
+  }, [showForm]);
 
+  // Search + favorites filter + sorting. useMemo avoids repeating this work
+  // when something unrelated (like the form text) changes.
   const filteredNotes = useMemo(() => {
-    let result = [...notes];
     const searchText = search.toLowerCase().trim();
 
-    if (searchText) {
-      result = result.filter(
-        (note) =>
-          (note.title || "").toLowerCase().includes(searchText) ||
-          (note.subject || "").toLowerCase().includes(searchText) ||
-          (note.content || "").toLowerCase().includes(searchText)
+    const result = notes.filter((note) => {
+      if (activeFilter === "Favorites" && !note.favorite) return false;
+      return (
+        note.title.toLowerCase().includes(searchText) ||
+        note.subject.toLowerCase().includes(searchText) ||
+        note.content.toLowerCase().includes(searchText)
       );
-    }
-
-    if (activeFilter === "Favorites") {
-      result = result.filter((note) => note.favorite);
-    }
-
-    result.sort((a, b) => {
-      const timeA = new Date(a.updatedAt || a.date).getTime();
-      const timeB = new Date(b.updatedAt || b.date).getTime();
-
-      if (activeFilter !== "Recent" && sortOrder === "oldest") {
-        return timeA - timeB || a.id - b.id;
-      }
-
-      return timeB - timeA || b.id - a.id;
     });
 
-    if (activeFilter === "Recent") {
-      result = result.slice(0, 5);
-    }
-
-    return result;
+    return [...result].sort((a, b) => {
+      const timeA = new Date(a.updatedAt || a.date).getTime();
+      const timeB = new Date(b.updatedAt || b.date).getTime();
+      return sortOrder === "oldest" ? timeA - timeB : timeB - timeA;
+    });
   }, [notes, search, activeFilter, sortOrder]);
 
-  const resetForm = () => {
+  function resetForm() {
     setTitle("");
     setSubject("");
     setContent("");
-    setFormError("");
+    setErrors({});
     setEditingNoteId(null);
-  };
+  }
 
-  const openCreateForm = () => {
+  function openCreateForm() {
     resetForm();
     setShowForm(true);
-    setSelectedNote(null);
-  };
+    setSelectedNoteId(null);
+  }
 
-  const closeForm = () => {
+  function closeForm() {
     resetForm();
     setShowForm(false);
-  };
+  }
 
-  const handleEditNote = (note) => {
+  function handleEditNote(note) {
     setEditingNoteId(note.id);
     setTitle(note.title);
     setSubject(note.subject);
     setContent(note.content);
-    setFormError("");
-    setSelectedNote(null);
+    setErrors({});
+    setSelectedNoteId(null);
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  }
 
-  const handleSaveNote = (event) => {
+  function handleSaveNote(event) {
     event.preventDefault();
 
-    if (!title.trim() || !subject.trim() || !content.trim()) {
-      setFormError("Please enter the title, subject and note content.");
-      return;
-    }
+    const foundErrors = validateNote({ title, subject, content });
+    setErrors(foundErrors);
+    if (Object.keys(foundErrors).length > 0) return; // stop if there are errors
 
-    const now = new Date().toISOString();
+    const cleanNote = { title: title.trim(), subject: subject.trim(), content: content.trim() };
 
     if (editingNoteId !== null) {
-      setNotes((previousNotes) =>
-        previousNotes.map((note) =>
-          note.id === editingNoteId
-            ? {
-                ...note,
-                title: title.trim(),
-                subject: subject.trim(),
-                content: content.trim(),
-                updatedAt: now,
-              }
-            : note
-        )
-      );
+      updateNote(editingNoteId, cleanNote);
     } else {
-      const newNote = {
-        id: Date.now(),
-        title: title.trim(),
-        subject: subject.trim(),
-        content: content.trim(),
-        date: now.slice(0, 10),
-        updatedAt: now,
-        favorite: false,
-      };
-
-      setNotes((previousNotes) => [newNote, ...previousNotes]);
+      addNote(cleanNote);
     }
 
-    resetForm();
-    setShowForm(false);
-    setActiveFilter("Recent");
+    closeForm();
+    setActiveFilter("All");
     setSearch("");
-  };
+  }
 
-  const toggleFavorite = (id) => {
-    setNotes((previousNotes) =>
-      previousNotes.map((note) =>
-        note.id === id ? { ...note, favorite: !note.favorite } : note
-      )
-    );
+  function handleDeleteNote(id) {
+    deleteNote(id);
+    setSelectedNoteId(null);
+    setConfirmingDelete(false);
+    if (editingNoteId === id) closeForm();
+  }
 
-    setSelectedNote((previousNote) =>
-      previousNote && previousNote.id === id
-        ? { ...previousNote, favorite: !previousNote.favorite }
-        : previousNote
-    );
-  };
-
-  const deleteNote = (id) => {
-    setNotes((previousNotes) =>
-      previousNotes.filter((note) => note.id !== id)
-    );
-
-    setSelectedNote(null);
-
-    if (editingNoteId === id) {
-      closeForm();
-    }
-  };
-
-  const formatDate = (date) => {
-    if (!date) return "";
-
-    const parsedDate = new Date(date);
-
-    if (Number.isNaN(parsedDate.getTime())) return "";
-
-    return parsedDate.toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  };
+  function closeModal() {
+    setSelectedNoteId(null);
+    setConfirmingDelete(false);
+  }
 
   const getSubjectClass = (value) =>
     (value || "other").toLowerCase().trim().replace(/\s+/g, "-");
@@ -262,7 +134,7 @@ function Notes() {
     subjectIcons[(value || "").toLowerCase()] || "▤";
 
   return (
-    <div className="notes-page">
+    <section className="notes-page">
       {/* Background doodles */}
       <div className="notes-doodle" aria-hidden="true">
         <div className="notes-universe-star star-1">✦</div>
@@ -316,37 +188,42 @@ function Notes() {
 
         {/* Create and edit form */}
         {showForm && (
-          <form className="note-form" onSubmit={handleSaveNote}>
+          <form className="note-form" onSubmit={handleSaveNote} noValidate>
             <h2>{editingNoteId !== null ? "Edit Note" : "Create a new note"}</h2>
 
-            <label htmlFor="note-title">Note title</label>
-            <input
+            <FormField
               id="note-title"
+              label="Note title"
               type="text"
               placeholder="e.g. Java OOP Revision"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
+              error={errors.title}
+              ref={titleInputRef}
+              maxLength={80}
             />
 
-            <label htmlFor="note-subject">Subject</label>
-            <input
+            <FormField
               id="note-subject"
+              label="Subject"
               type="text"
               placeholder="e.g. DBMS, Java, Python..."
               value={subject}
               onChange={(event) => setSubject(event.target.value)}
+              error={errors.subject}
+              maxLength={40}
             />
 
-            <label htmlFor="note-content">Note content</label>
-            <textarea
+            <FormField
               id="note-content"
+              label="Note content"
+              as="textarea"
               placeholder="Write your notes here..."
               rows="5"
               value={content}
               onChange={(event) => setContent(event.target.value)}
+              error={errors.content}
             />
-
-            {formError && <p className="note-form-error">{formError}</p>}
 
             <div className="note-form-actions">
               <button type="submit" className="save-note-btn">
@@ -436,7 +313,7 @@ function Notes() {
                     className={`favorite-btn ${
                       note.favorite ? "is-favorite" : ""
                     }`}
-                    onClick={() => toggleFavorite(note.id)}
+                    onClick={() => toggleFavoriteNote(note.id)}
                     aria-label={
                       note.favorite
                         ? "Remove from favorites"
@@ -454,13 +331,13 @@ function Notes() {
 
                 <div
                   className="note-card-body"
-                  onClick={() => setSelectedNote(note)}
+                  onClick={() => setSelectedNoteId(note.id)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      setSelectedNote(note);
+                      setSelectedNoteId(note.id);
                     }
                   }}
                   aria-label={`Read ${note.title}`}
@@ -478,7 +355,7 @@ function Notes() {
                   <button
                     type="button"
                     className="read-note-btn"
-                    onClick={() => setSelectedNote(note)}
+                    onClick={() => setSelectedNoteId(note.id)}
                   >
                     Read note <span>↗</span>
                   </button>
@@ -489,8 +366,12 @@ function Notes() {
         ) : (
           <div className="notes-empty">
             <div className="empty-icon">▤</div>
-            <h3>No notes found</h3>
-            <p>Try another search or create a new note to get started.</p>
+            <h3>{notes.length === 0 ? "No notes yet" : "No notes found"}</h3>
+            <p>
+              {notes.length === 0
+                ? "Create your first note to get started."
+                : "Try another search or create a new note."}
+            </p>
 
             <button
               type="button"
@@ -506,7 +387,7 @@ function Notes() {
         {selectedNote && (
           <div
             className="note-modal-overlay"
-            onClick={() => setSelectedNote(null)}
+            onClick={closeModal}
           >
             <div
               className="note-modal"
@@ -526,7 +407,7 @@ function Notes() {
                 <button
                   type="button"
                   className="modal-close-btn"
-                  onClick={() => setSelectedNote(null)}
+                  onClick={closeModal}
                   aria-label="Close note"
                 >
                   ×
@@ -545,7 +426,7 @@ function Notes() {
                 <button
                   type="button"
                   className="modal-favorite-btn"
-                  onClick={() => toggleFavorite(selectedNote.id)}
+                  onClick={() => toggleFavoriteNote(selectedNote.id)}
                 >
                   {selectedNote.favorite
                     ? "★ Remove Favorite"
@@ -560,19 +441,38 @@ function Notes() {
                   ✎ Edit Note
                 </button>
 
-                <button
-                  type="button"
-                  className="delete-note-btn"
-                  onClick={() => deleteNote(selectedNote.id)}
-                >
-                  Delete Note
-                </button>
+                {confirmingDelete ? (
+                  <>
+                    <button
+                      type="button"
+                      className="delete-note-btn"
+                      onClick={() => handleDeleteNote(selectedNote.id)}
+                    >
+                      Yes, delete
+                    </button>
+                    <button
+                      type="button"
+                      className="modal-favorite-btn"
+                      onClick={() => setConfirmingDelete(false)}
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="delete-note-btn"
+                    onClick={() => setConfirmingDelete(true)}
+                  >
+                    Delete Note
+                  </button>
+                )}
               </div>
             </div>
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 

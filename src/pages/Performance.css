@@ -366,8 +366,7 @@
   color: #a78bfa;
   font-size: 11px;
   font-weight: 700;
-  opacity: 0;
-  transform: translateY(4px);
+  opacity: 1; /* always visible so touch screens can read it */
   transition: 0.2s ease;
 }
 
@@ -951,4 +950,12 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Empty-state text used when there is no data yet */
+.performance-empty {
+  padding: 24px 8px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted, #8f8da6);
 }

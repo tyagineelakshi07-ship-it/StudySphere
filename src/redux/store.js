@@ -1,43 +1,36 @@
-
 import { configureStore } from "@reduxjs/toolkit";
 import videoReducer from "../slices/videoSlice.js";
 
-// Load previously saved videos
-let preloadedState;
+const STORAGE_KEY = "studySphereVideos";
 
-const savedVideos = localStorage.getItem("studySphereVideos");
-
-if (savedVideos) {
+// Load previously saved videos from the browser (if any)
+function loadSavedVideos() {
   try {
-    const parsedVideos = JSON.parse(savedVideos);
-
-    if (
-      parsedVideos &&
-      Array.isArray(parsedVideos.videos)
-    ) {
-      preloadedState = {
-        videos: parsedVideos,
-      };
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && Array.isArray(saved.videos)) {
+      return saved;
     }
-  } catch (error) {
-    console.log("Saved videos could not be loaded.");
+  } catch {
+    console.warn("Saved videos could not be loaded.");
   }
+  return undefined; // undefined = use the reducer's starting state
 }
 
-// Create Redux store
-export const store = configureStore({
-  reducer: {
-    videos: videoReducer,
-  },
-  preloadedState,
-});
+// Using a function lets tests create a fresh store every time
+export function createAppStore(preloadedState) {
+  return configureStore({
+    reducer: { videos: videoReducer },
+    preloadedState,
+  });
+}
+
+export const store = createAppStore(loadSavedVideos());
 
 // Save videos whenever Redux state changes
 store.subscribe(() => {
-  localStorage.setItem(
-    "studySphereVideos",
-    JSON.stringify(store.getState().videos)
-  );
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store.getState().videos));
+  } catch {
+    console.warn("Videos could not be saved.");
+  }
 });
-
-

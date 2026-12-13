@@ -1,5 +1,5 @@
-import { Link } from "react-router-dom";
-
+import { useState } from "react";
+import { NavLink, Link } from "react-router-dom";
 import {
   Home,
   NotebookPen,
@@ -10,90 +10,85 @@ import {
   ChartNoAxesColumn,
   Settings,
   Info,
-  ChevronDown,
-  Sparkles
+  ChevronRight,
+  Sparkles,
+  Menu,
+  X,
 } from "lucide-react";
+import { useStudy } from "../hooks/useStudy.js";
+
+// All menu links in one list, so the menu is created with .map()
+const MENU_ITEMS = [
+  { to: "/", label: "Home", icon: Home },
+  { to: "/notes", label: "Notes", icon: NotebookPen },
+  { to: "/pomodoro", label: "Pomodoro", icon: Timer },
+  { to: "/todo", label: "Todo List", icon: ListTodo },
+  { to: "/quiz-generator", label: "Quiz Generator", icon: Brain },
+  { to: "/youtube", label: "YouTube Manager", icon: PlaySquare },
+  { to: "/performance", label: "Performance", icon: ChartNoAxesColumn },
+  { to: "/settings", label: "Settings", icon: Settings },
+  { to: "/about", label: "About Us", icon: Info },
+];
 
 function Sidebar() {
-  return (
-    <aside className="sidebar">
+  const { user } = useStudy();
+  // On small screens the menu is hidden until the button is pressed
+  const [menuOpen, setMenuOpen] = useState(false);
 
+  const closeMenu = () => setMenuOpen(false);
+  const displayName = user ? user.name : "Guest";
+
+  return (
+    <aside className={`sidebar ${menuOpen ? "open" : ""}`}>
       {/* Logo */}
       <div className="logo">
-        <Sparkles className="logo-icon" size={17} />
+        <Sparkles className="logo-icon" size={17} aria-hidden="true" />
         <span className="logo-white">Study</span>
         <span>Sphere</span>
       </div>
 
-      {/* Navigation */}
-      <nav className="nav-menu">
+      {/* Menu button (only visible on mobile) */}
+      <button
+        type="button"
+        className="menu-toggle"
+        onClick={() => setMenuOpen(!menuOpen)}
+        aria-label={menuOpen ? "Close menu" : "Open menu"}
+        aria-expanded={menuOpen}
+        aria-controls="main-navigation"
+      >
+        {menuOpen ? <X size={20} /> : <Menu size={20} />}
+      </button>
 
-        <Link to="/" className="nav-item">
-          <Home size={17} />
-          <p>Home</p>
-        </Link>
-
-        <Link to="/notes" className="nav-item">
-          <NotebookPen size={17} />
-          <p>Notes</p>
-        </Link>
-
-        <Link to="/pomodoro" className="nav-item">
-          <Timer size={17} />
-          <p>Pomodoro</p>
-        </Link>
-
-        <Link to="/todo" className="nav-item">
-          <ListTodo size={17} />
-          <p>Todo List</p>
-        </Link>
-
-        <Link to="/quiz-generator" className="nav-item">
-          <Brain size={17} />
-          <p>Quiz Generator</p>
-        </Link>
-
-        <Link to="/youtube" className="nav-item">
-          <PlaySquare size={17} />
-          <p>YouTube Manager</p>
-        </Link>
-
-        <Link to="/performance" className="nav-item">
-          <ChartNoAxesColumn size={17} />
-          <p>Performance</p>
-        </Link>
-
-        <Link to="/settings" className="nav-item">
-          <Settings size={17} />
-          <p>Settings</p>
-        </Link>
-
-        <Link to="/about" className="nav-item">
-          <Info size={17} />
-          <p>About Us</p>
-        </Link>
-
+      {/* Navigation: NavLink adds the "active" class to the current page */}
+      <nav className="nav-menu" id="main-navigation" aria-label="Main navigation">
+        {MENU_ITEMS.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === "/"}
+            className={({ isActive }) => (isActive ? "nav-item active" : "nav-item")}
+            onClick={closeMenu}
+            title={label}
+          >
+            <Icon size={17} aria-hidden="true" />
+            <p>{label}</p>
+          </NavLink>
+        ))}
       </nav>
 
-      {/* Profile */}
-      <div className="profile">
-
-        <div className="profile-avatar">
-          N
+      {/* Profile: shows the logged-in user or "Guest" */}
+      <Link to="/settings" className="profile" onClick={closeMenu}>
+        <div className="profile-avatar" aria-hidden="true">
+          {displayName[0].toUpperCase()}
         </div>
 
         <div className="profile-info">
-          <p>Neelakshi</p>
-          <span>View Profile</span>
+          <p>{displayName}</p>
+          <span>{user ? "View Profile" : "Log in"}</span>
         </div>
 
-        <ChevronDown
-          className="profile-arrow"
-          size={15}
-        />
-
-      </div>
-
+        <ChevronRight className="profile-arrow" size={15} aria-hidden="true" />
+      </Link>
     </aside>
   );
 }

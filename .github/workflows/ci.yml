@@ -1,0 +1,35 @@
+name: CI (checks on pull requests)
+
+# Runs on every pull request and on every branch except main
+# (main is checked by deploy.yml before it is published).
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
